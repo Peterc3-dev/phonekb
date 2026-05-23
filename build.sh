@@ -4,8 +4,8 @@ set -e
 SDK="$HOME/Android/Sdk"
 BT="$SDK/build-tools/36.1.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
-SRC="/tmp/phonekb-apk"
-OUT="/tmp/phonekb-apk/build"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+OUT="$SRC/build"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/obj" "$OUT/apk" "$OUT/res_compiled"
