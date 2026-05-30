@@ -29,10 +29,32 @@ Both go through a single `/dev/hidg0` device. The host computer sees a standard 
 ## Build
 
 ```bash
-# Requires Android SDK (build-tools, platform android-34+)
+# Requires Android SDK (build-tools + a platform android-34 or newer).
+# build.sh auto-detects the newest installed build-tools/platform; pin with
+# BUILD_TOOLS_VERSION / COMPILE_SDK if you need a specific pair.
 bash build.sh
 # Output: build/PhoneKB.apk
 ```
+
+## Test
+
+Pure (framework-independent) logic — the HID keymap, modifier bitmask, and
+mouse-delta clamping in `com.phonekb.HidMap` — has JUnit tests that run on a
+plain JDK with no Android SDK, emulator, or device:
+
+```bash
+bash run-tests.sh
+```
+
+This fetches JUnit 4 into `.testlibs/` (gitignored) on first run. UI / Activity
+/ Bluetooth code is not covered — that would need an instrumented device test,
+which isn't part of this suite.
+
+## CI
+
+`.github/workflows/ci.yml` runs the unit tests and builds a debug APK on every
+push and pull request (uploaded as a build artifact). This is the first
+environment that compiles the app from source in CI.
 
 ## Install
 

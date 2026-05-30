@@ -1,0 +1,66 @@
+name: CI
+
+# PhoneKB has no Gradle project — it builds with a hand-rolled aapt2 + javac +
+# d8 + apksigner pipeline (build.sh) and unit-tests pure logic on a plain JVM
+# (run-tests.sh). This workflow is the first environment that actually compiles
+# the app from source in CI; treat a green run here as the real build signal.
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit tests (pure JVM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Run unit tests
+        # Compiles com.phonekb.HidMap + test/ and runs JUnit 4. No Android SDK,
+        # no emulator — framework-bound code (Activity/UI/Bluetooth) is not
+        # exercised here.
+        run: bash run-tests.sh
+
+  build-apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build-tools and platform
+        # build.sh auto-detects the newest installed build-tools/platform, so we
+        # just need a recent pair present on the runner.
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build APK
+        # Pin to the versions installed above. build.sh signs with a throwaway
+        # debug keystore generated at build time (no secrets in the repo).
+        env:
+          COMPILE_SDK: android-34
+          BUILD_TOOLS_VERSION: 34.0.0
+        run: bash build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneKB-debug-apk
+          path: build/PhoneKB.apk
+          if-no-files-found: error

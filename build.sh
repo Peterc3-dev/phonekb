@@ -1,9 +1,41 @@
 #!/bin/bash
 set -e
 
-SDK="$HOME/Android/Sdk"
-BT="$SDK/build-tools/36.1.0"
-PLATFORM="$SDK/platforms/android-34/android.jar"
+# --- SDK location ---------------------------------------------------------
+# Honour the standard Android env vars first, then fall back to ~/Android/Sdk.
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+if [ ! -d "$SDK" ]; then
+    echo "error: Android SDK not found. Set ANDROID_SDK_ROOT or install to ~/Android/Sdk" >&2
+    exit 1
+fi
+
+# --- build-tools ----------------------------------------------------------
+# Pin with BUILD_TOOLS_VERSION, otherwise auto-pick the highest installed.
+if [ -n "$BUILD_TOOLS_VERSION" ]; then
+    BT="$SDK/build-tools/$BUILD_TOOLS_VERSION"
+else
+    BT="$SDK/build-tools/$(ls "$SDK/build-tools" 2>/dev/null | sort -V | tail -1)"
+fi
+if [ ! -x "$BT/aapt2" ]; then
+    echo "error: no usable build-tools under $SDK/build-tools (looked for $BT)" >&2
+    exit 1
+fi
+
+# --- compile platform -----------------------------------------------------
+# Pin with COMPILE_SDK (e.g. android-34), otherwise auto-pick the highest.
+if [ -n "$COMPILE_SDK" ]; then
+    PLATFORM="$SDK/platforms/$COMPILE_SDK/android.jar"
+else
+    PLATFORM="$SDK/platforms/$(ls "$SDK/platforms" 2>/dev/null | sort -V | tail -1)/android.jar"
+fi
+if [ ! -f "$PLATFORM" ]; then
+    echo "error: no platform android.jar found (looked for $PLATFORM)" >&2
+    exit 1
+fi
+
+echo "Using build-tools: $BT"
+echo "Using platform:    $PLATFORM"
+
 SRC="$(cd "$(dirname "$0")" && pwd)"
 OUT="$SRC/build"
 
@@ -28,6 +60,7 @@ javac -source 11 -target 11 \
     -d "$OUT/obj" \
     -sourcepath "$SRC/src:$OUT/gen" \
     "$SRC/src/com/phonekb/MainActivity.java" \
+    "$SRC/src/com/phonekb/HidMap.java" \
     "$OUT/gen/com/phonekb/R.java"
 
 echo "=== DEX ==="
@@ -41,7 +74,14 @@ cd "$OUT/apk"
 cp "$OUT/dex/classes.dex" .
 mkdir -p assets
 cp "$SRC/assets/"* assets/
-zip -u base.apk classes.dex assets/*
+# Add the dex + assets into the aapt2-produced base.apk (a zip). Prefer the
+# `zip` CLI; fall back to the JDK's `jar` (always present) when zip is missing.
+if command -v zip >/dev/null 2>&1; then
+    zip -u base.apk classes.dex assets/*
+else
+    echo "(zip not found — using jar to update the archive)"
+    jar -uf base.apk classes.dex assets/*
+fi
 cd "$SRC"
 
 echo "=== Align ==="

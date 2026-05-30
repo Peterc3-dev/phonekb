@@ -436,9 +436,9 @@ public class MainActivity extends Activity {
     }
 
     private void sendMouse(int buttons, int dx, int dy, int wheel) {
-        dx = Math.max(-127, Math.min(127, dx));
-        dy = Math.max(-127, Math.min(127, dy));
-        wheel = Math.max(-127, Math.min(127, wheel));
+        dx = HidMap.clampDelta(dx);
+        dy = HidMap.clampDelta(dy);
+        wheel = HidMap.clampDelta(wheel);
         sendReport(new byte[]{2,(byte)buttons,(byte)dx,(byte)dy,(byte)wheel});
     }
 
@@ -536,7 +536,7 @@ public class MainActivity extends Activity {
     }
 
     private int getModByte() {
-        return (modCtrl?1:0)|(modShift?2:0)|(modAlt?4:0)|(modGui?8:0);
+        return HidMap.modByte(modCtrl, modShift, modAlt, modGui);
     }
 
     private void clearMods() {
@@ -569,31 +569,7 @@ public class MainActivity extends Activity {
     private void setStatus(String msg) { handler.post(() -> statusView.setText(msg)); }
 
     private int[] charToHid(char ch) {
-        if (ch>='a'&&ch<='z') return new int[]{0,4+(ch-'a')};
-        if (ch>='A'&&ch<='Z') return new int[]{2,4+(ch-'A')};
-        if (ch>='1'&&ch<='9') return new int[]{0,30+(ch-'1')};
-        if (ch=='0') return new int[]{0,39};
-        switch(ch) {
-            case ' ': return new int[]{0,44}; case '\n': return new int[]{0,40};
-            case '\t': return new int[]{0,43}; case '-': return new int[]{0,45};
-            case '=': return new int[]{0,46}; case '[': return new int[]{0,47};
-            case ']': return new int[]{0,48}; case '\\': return new int[]{0,49};
-            case ';': return new int[]{0,51}; case '\'': return new int[]{0,52};
-            case '`': return new int[]{0,53}; case ',': return new int[]{0,54};
-            case '.': return new int[]{0,55}; case '/': return new int[]{0,56};
-            case '!': return new int[]{2,30}; case '@': return new int[]{2,31};
-            case '#': return new int[]{2,32}; case '$': return new int[]{2,33};
-            case '%': return new int[]{2,34}; case '^': return new int[]{2,35};
-            case '&': return new int[]{2,36}; case '*': return new int[]{2,37};
-            case '(': return new int[]{2,38}; case ')': return new int[]{2,39};
-            case '_': return new int[]{2,45}; case '+': return new int[]{2,46};
-            case '{': return new int[]{2,47}; case '}': return new int[]{2,48};
-            case '|': return new int[]{2,49}; case ':': return new int[]{2,51};
-            case '"': return new int[]{2,52}; case '~': return new int[]{2,53};
-            case '<': return new int[]{2,54}; case '>': return new int[]{2,55};
-            case '?': return new int[]{2,56};
-        }
-        return new int[]{0,0};
+        return HidMap.charToHid(ch);
     }
 
     @Override
